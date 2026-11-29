@@ -1388,7 +1388,7 @@ async function loadPost(url) {
   const res = await fetch(url); if (!res.ok) throw new Error(res.status);
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html'), main = doc.querySelector('main.article');
   if (!main) throw new Error('no article');
-  main.querySelectorAll('[src], [href]').forEach(el => ['src', 'href'].forEach(at => {   // links and media relative to the post page
+  main.querySelectorAll('[src], [href], [poster]').forEach(el => ['src', 'href', 'poster'].forEach(at => {   // links and media relative to the post page
     const v = el.getAttribute(at); if (v && !/^(#|[a-z]+:)/i.test(v)) el.setAttribute(at, new URL(v, res.url).href);
   }));
   main.querySelectorAll('a.btn').forEach(b => b.closest('p') && b.closest('p').remove());                    // the page's own back button
@@ -1422,6 +1422,7 @@ async function openReader(slug) {
   sheet.style.transform = ''; sheet.style.opacity = '';
   el.classList.add('show');
   pageCount(); sc.focus({ preventScroll: true });
+  sheet.querySelectorAll('video').forEach(m => m.replaceWith(m.cloneNode(true)));   // media moved in from the fetched page do not load again by themselves; fresh copies do
   const v = sheet.querySelector('.anim video');   // the post's animation plays only while it is in view
   if (v && !reduce && 'IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? v.play().catch(() => {}) : v.pause()), { root: sc }).observe(v);
   else if (v) { v.preload = 'metadata'; v.controls = true; }
