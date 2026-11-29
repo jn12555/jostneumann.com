@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="application/rss+xml" title="Jost Neumann – Writing" href="../feed.xml">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../styles.css?v=2026-10-23-anim">
+  <link rel="stylesheet" href="../styles.css?v=2026-11-29h">
 </head>
 <body>
   <header class="top">
@@ -29,9 +29,9 @@
     <h1>Grants as a tool to de-risk investment</h1>
     <p class="meta">June 2026 · approximately 5 minutes</p>
     <p class="lead">I came to grant-making from investment, after working on responsible investment in agriculture in Uganda, Zambia and Zimbabwe, and I still read a grant proposal partly as an investor would. Grant funding and investment are often managed by different teams under different rules. A grant designed with investment in mind can take on the early risks that keep private capital away from small enterprises and new markets, and prepare these enterprises for finance that has to be repaid.</p>
-<figure class="anim">
-      <video muted loop playsinline preload="none" poster="../assets/anim/grant-stack.jpg" aria-label="Animated diagram: a grant layer providing first-loss cover and technical assistance lets concessional finance and commercial investment follow."><source src="../assets/anim/grant-stack.webm" type="video/webm"><source src="../assets/anim/grant-stack.mp4?v=2" type="video/mp4"></video>
-      <figcaption>Animated with OpenFilm. Illustrative diagram; layer sizes are not to scale and show no data.</figcaption>
+<figure class="anim live" data-src="../assets/anim/grant-stack.js">
+      <img src="../assets/anim/grant-stack.jpg?v=3" width="1280" height="720" alt="Illustrative diagram: under a storm of risks, a grant spreads a canopy that takes the first loss, so that concessional and then commercial finance land and the enterprise grows; once the risk can be priced, the grant later withdraws.">
+      <figcaption>Illustrative diagram; it shows no data. The gauge on the right shows the risk investors face; its upper mark shows what concessional capital accepts, its lower mark what commercial capital accepts.</figcaption>
     </figure>
 
     <h2>The risks that keep capital away</h2>
@@ -90,14 +90,10 @@
     <p><a class="btn" href="../#writing">Back to all writing</a></p>
     <p class="meta"><a href="../impressum.html">Impressum</a> · <a href="../privacy.html">Privacy</a></p>
   </main>
-  <script>
-    // the animation loads and plays only while it is on screen, and not at all for visitors who prefer reduced motion
-    const v = document.querySelector('.anim video');
-    if (v && !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-      const inView = () => { const r = v.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
-      new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0 }).observe(v);
-      addEventListener('load', () => { if (inView()) v.play().catch(() => {}); });
-    } else if (v) { v.preload = 'metadata'; v.controls = true; }
+  <script type="module">
+    // the figure is drawn in the page (assets/anim/grant-stack.js); without scripts its still image stays
+    const f = document.querySelector('figure[data-src]');
+    if (f) import(f.dataset.src).then(m => m.mount(f)).catch(() => {});
   </script>
   <script src="/analytics.js?v=2026-11-29" defer></script>
 </body>
