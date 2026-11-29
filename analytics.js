@@ -19,6 +19,7 @@
   let last = null;
   const onHash = () => {
     const id = location.hash.slice(1);
+    if (/^read\//.test(id)) { if (id !== last) { last = id; send(page + '#' + id, 'Reading ' + id.slice(5) + ' – ' + name, false); } return; }   // a post read on the paper
     if (!SECTIONS.includes(id)) { last = null; return; }
     if (id === last) return;
     last = id;

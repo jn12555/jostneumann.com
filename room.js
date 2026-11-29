@@ -1320,7 +1320,13 @@ function closePanel() {
   goal = { fx: VW / 2, fy: portrait ? 128 : 132, z: 1, p: 0 }; if (reduce) cur = { ...goal };
 }
 const lofi = () => html.classList.contains('lofi');
-function sync() { if (lofi()) return; const id = location.hash.slice(1); if (SOURCES[id]) openPanel(id); else closePanel(); }
+function sync() {
+  if (lofi()) return;
+  const id = location.hash.slice(1);
+  if (id.startsWith('read/')) { openReader(id.slice(5)); return; }   // a post on the paper (below)
+  closeReader();
+  if (SOURCES[id]) openPanel(id); else closePanel();
+}
 function go(id) { if (location.hash === '#' + id) openPanel(id); else location.hash = id; }
 function toDesk() { if (location.hash) history.pushState(null, '', location.pathname + location.search); closePanel(); }
 
@@ -1343,6 +1349,112 @@ panel.addEventListener('touchend', e => {
   if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, quick = performance.now() - sw.t < 700; sw = null;
   if (quick && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.8) step(dx < 0 ? 1 : -1);   // swipe left for the next section
 }, { passive: true });
+
+// ---------- reading a post on paper: the camera zooms into the notebook and the page lifts out of it ----------
+// Posts open in the scene instead of a new page (the text version and direct links still use the post page). The text
+// is read from the post page itself, so it stays the only source; it is set as dark ink on warm paper for long reading.
+let reading = null, readerEl = null;
+const postLink = slug => [...document.querySelectorAll('#writing .posts a, .panel .posts a')].find(a => new RegExp('posts/' + slug + '\\.html$').test(a.getAttribute('href')));
+function aimPaper() {
+  const s = SPOTS.find(q => q.id === 'writing');
+  goal.fx = OX + s.x + s.w / 2; goal.fy = OY + s.y + s.h / 2; goal.p = 0;
+  goal.z = clamp(Math.min(vw * .55 / (s.w * s0), vh * .55 / (s.h * s0)), 1, 9);   // the notebook fills about half the view
+}
+function paperRect() {   // where the notebook is on screen right now
+  const s = SPOTS.find(q => q.id === 'writing');
+  return { x: xf.ox + (OX + s.x) * xf.s, y: xf.oy + (OY + s.y) * xf.s, w: s.w * xf.s, h: s.h * xf.s };
+}
+function readerShell() {
+  if (readerEl) return readerEl;
+  readerEl = document.createElement('div');
+  readerEl.className = 'reader'; readerEl.hidden = true;
+  readerEl.setAttribute('role', 'dialog'); readerEl.setAttribute('aria-modal', 'true'); readerEl.setAttribute('aria-labelledby', 'reader-title');
+  readerEl.innerHTML = '<div class="reader-bar"><span class="reader-page" aria-live="polite"></span><button class="chip" type="button"></button></div>' +
+    '<div class="reader-scroll" tabindex="-1"><article class="sheet" lang="en" dir="ltr"></article></div>';
+  readerEl.querySelector('button').innerHTML = document.getElementById('close').innerHTML;   // "Back · Esc", already in the page's language
+  readerEl.querySelector('button').addEventListener('click', leaveReader);
+  const sc = readerEl.querySelector('.reader-scroll');
+  sc.addEventListener('scroll', pageCount, { passive: true });
+  document.body.append(readerEl);
+  return readerEl;
+}
+function pageCount() {   // pages of one screen each: "Page 2 of 5"
+  if (!readerEl) return;
+  const sc = readerEl.querySelector('.reader-scroll'), sheet = readerEl.querySelector('.sheet'), ph = Math.max(200, sc.clientHeight - 90);
+  const total = Math.max(1, Math.ceil((sheet.offsetHeight + 60) / ph)), n = Math.min(total, Math.floor((sc.scrollTop + 1) / ph) + 1);
+  readerEl.querySelector('.reader-page').textContent = T('pageOf', 'Page {n} of {m}').replace('{n}', n).replace('{m}', total);
+}
+async function loadPost(url) {
+  const res = await fetch(url); if (!res.ok) throw new Error(res.status);
+  const doc = new DOMParser().parseFromString(await res.text(), 'text/html'), main = doc.querySelector('main.article');
+  if (!main) throw new Error('no article');
+  main.querySelectorAll('[src], [href]').forEach(el => ['src', 'href'].forEach(at => {   // links and media relative to the post page
+    const v = el.getAttribute(at); if (v && !/^(#|[a-z]+:)/i.test(v)) el.setAttribute(at, new URL(v, res.url).href);
+  }));
+  main.querySelectorAll('a.btn').forEach(b => b.closest('p') && b.closest('p').remove());                    // the page's own back button
+  main.querySelectorAll('p.meta').forEach(p => { if (p.querySelector('a[href*="impressum"]')) p.remove(); });   // and its legal footer
+  return main;
+}
+async function openReader(slug) {
+  if (reading === slug) return;
+  const a = postLink(slug); if (!a) { location.hash = 'writing'; return; }
+  const url = a.href;
+  reading = slug;
+  if (openId) { openId = null; panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true'); document.querySelectorAll('[data-go]').forEach(q => q.classList.remove('on')); }
+  document.body.classList.add('panel-open', 'reading');   // the menu, chips and notes step aside
+  aimPaper(); if (reduce) cur = { ...goal };
+  let main;
+  try { [main] = await Promise.all([loadPost(url), new Promise(r => setTimeout(r, reduce ? 0 : 420))]); }
+  catch (e) { location.href = url; return; }   // if the post cannot be read here, open its page
+  if (reading !== slug) return;
+  const el = readerShell(), sheet = el.querySelector('.sheet'), sc = el.querySelector('.reader-scroll');
+  sheet.replaceChildren(...main.childNodes);
+  const h1 = sheet.querySelector('h1'); if (h1) h1.id = 'reader-title';
+  el.hidden = false; el.setAttribute('aria-hidden', 'false'); sc.scrollTop = 0;
+  // the page lifts out of the notebook: start at the notebook's place and size, grow to the sheet
+  const fin = sheet.getBoundingClientRect(), r = paperRect();
+  if (!reduce) {
+    sheet.style.transition = 'none';
+    sheet.style.transform = `translate(${r.x - fin.left}px, ${r.y - fin.top}px) scale(${r.w / fin.width})`; sheet.style.opacity = '.3';
+    void sheet.offsetWidth;
+    sheet.style.transition = '';
+  }
+  sheet.style.transform = ''; sheet.style.opacity = '';
+  el.classList.add('show');
+  pageCount(); sc.focus({ preventScroll: true });
+  const v = sheet.querySelector('.anim video');   // the post's animation plays only while it is in view
+  if (v && !reduce && 'IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? v.play().catch(() => {}) : v.pause()), { root: sc }).observe(v);
+  else if (v) { v.preload = 'metadata'; v.controls = true; }
+}
+function closeReader() {
+  if (!reading) return;
+  reading = null;
+  goal = { fx: VW / 2, fy: portrait ? 128 : 132, z: 1, p: 0 };   // openPanel() takes over when Writing opens again
+  if (!readerEl || readerEl.hidden) { document.body.classList.remove('reading'); if (!openId) document.body.classList.remove('panel-open'); return; }
+  const el = readerEl, sheet = el.querySelector('.sheet'), done = () => {
+    el.hidden = true; el.setAttribute('aria-hidden', 'true'); sheet.style.transform = sheet.style.opacity = ''; sheet.replaceChildren();
+    document.body.classList.remove('reading'); if (!openId) document.body.classList.remove('panel-open');
+  };
+  el.classList.remove('show');
+  if (reduce) { done(); return; }
+  const now = sheet.getBoundingClientRect(), r = paperRect();   // the page sinks back into the notebook
+  sheet.style.transform = `translate(${r.x - now.left}px, ${r.y - now.top}px) scale(${r.w / now.width})`; sheet.style.opacity = '0';
+  setTimeout(done, 480);
+}
+function leaveReader() { location.hash = 'writing'; }
+// in the scene, a post opens on the paper; with a modifier key or in the text version it opens as a page
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('.posts a'); if (!a || lofi() || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  const m = (a.getAttribute('href') || '').match(/posts\/([\w-]+)\.html$/); if (!m) return;
+  e.preventDefault(); location.hash = 'read/' + m[1];
+});
+addEventListener('keydown', e => {
+  if (!reading || !readerEl || readerEl.hidden) return;
+  const sc = readerEl.querySelector('.reader-scroll'), ph = sc.clientHeight - 90;
+  if (e.key === 'Escape') leaveReader();
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); sc.scrollBy({ top: (e.key === 'ArrowRight' ? 1 : -1) * ph, behavior: reduce ? 'auto' : 'smooth' }); }   // turn a page
+});
+addEventListener('resize', pageCount);
 document.getElementById('home').addEventListener('click', e => { if (!lofi()) { e.preventDefault(); toDesk(); } });
 
 scene.addEventListener('pointermove', e => {
@@ -1509,7 +1621,7 @@ function frame(now) {
   if (!FIXED && now - envT > 30000) { envT = now; updateEnv(); }
   if (reduce || !PARALLAX) { PX = PY = 0; }
   else {
-    const tx = openId ? 0 : hasPointer ? TX : Math.sin(t * .12) * .5, ty = openId ? 0 : hasPointer ? TY : Math.sin(t * .09) * .3, kp = 1 - Math.exp(-dt * 3);
+    const still = openId || reading, tx = still ? 0 : hasPointer ? TX : Math.sin(t * .12) * .5, ty = still ? 0 : hasPointer ? TY : Math.sin(t * .09) * .3, kp = 1 - Math.exp(-dt * 3);
     PX += (tx - PX) * kp; PY += (ty - PY) * kp;
   }
   DDX = stillMode ? 0 : -Math.round(PX); DDY = stillMode ? 0 : -Math.round(PY * .6);
