@@ -465,22 +465,21 @@ html[dir="rtl"] .xp-icon { float: left; margin: .1rem .7rem .4rem 0; }
 html[dir="rtl"] .chip.arrow { transform: scaleX(-1); }
 html[dir="rtl"] .xp-stage canvas { direction: ltr; }
 /* reading a post on paper (room.js): the sheet lifts out of the notebook; ink on warm paper, set for long reading */
-.reader { position: fixed; inset: 0; z-index: 45; background: rgba(10, 8, 14, 0); transition: background-color .6s; }
-.reader.show { background: rgba(10, 8, 14, .58); }
+.reader { position: fixed; inset: 0; z-index: 45; background: rgba(10, 8, 14, 0); transition: background-color .7s, backdrop-filter .9s; }
+.reader.show { background: rgba(10, 8, 14, .55); -webkit-backdrop-filter: blur(4px) saturate(.85); backdrop-filter: blur(4px) saturate(.85); }   /* the room falls out of focus behind the page */
 .reader-bar { position: absolute; z-index: 2; top: 12px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: .6rem; pointer-events: none; }
 .reader-bar > * { pointer-events: auto; }
 .reader-page { font-family: var(--pixel); font-size: 1.1rem; letter-spacing: .06em; text-transform: uppercase; color: var(--paper); background: rgba(18, 15, 22, .82); border: 1px solid #3a3242; border-radius: 999px; padding: .38rem .75rem .32rem; opacity: 0; transition: opacity .4s .3s; }
 .reader.show .reader-page { opacity: 1; }
-.reader-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 68px 16px 72px; outline: none; }
+.reader-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 68px 16px 72px; outline: none; perspective: 1500px; perspective-origin: 50% 30%; }
 .sheet {
-  position: relative; max-width: 44rem; margin: 0 auto; transform-origin: top left;
+  position: relative; max-width: 44rem; margin: 0 auto; transform-origin: 50% 0;
   padding: clamp(30px, 6vw, 72px) clamp(22px, 6.5vw, 84px) clamp(36px, 6vw, 72px);
   background-color: #f3ecdd; color: #24211d; border-radius: 3px;
   background-image: radial-gradient(rgba(120, 90, 50, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 0, .025), transparent 6%, transparent 94%, rgba(0, 0, 0, .03));
   background-size: 5px 5px, 100% 100%;
   box-shadow: 0 30px 90px rgba(0, 0, 0, .5), 0 2px 0 rgba(0, 0, 0, .06);
   font: 400 1.16rem/1.75 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  transition: transform .7s cubic-bezier(.2, .75, .15, 1), opacity .45s;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; hyphens: manual;
 }
 .sheet > * { max-width: 36em; }
@@ -500,10 +499,12 @@ html[dir="rtl"] .xp-stage canvas { direction: ltr; }
 body.reading .tip { display: none; }
 body.reading .top, body.reading .langs { opacity: 0; pointer-events: none; transition: opacity .4s; }   /* the page alone while reading */
 @media (max-width: 760px) and (min-height: 521px), (max-aspect-ratio: 1/1) {
-  .reader-scroll { padding: 60px 8px 40px; }
+  .reader-scroll { padding: 60px 8px 40px; perspective: 1100px; }
+  .reader.show { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 8, 14, .62); }   /* phones: no blur, it costs frames */
   .sheet { font-size: 1.07rem; line-height: 1.72; padding: 26px 20px 34px; }
   .sheet .lead { font-size: 1.12rem; }
   .reader-bar { top: 10px; left: 10px; right: 10px; }
+  .reader-bar .chip { min-height: 42px; padding-left: .95rem; padding-right: .95rem; }   /* a comfortable tap target */
 }
 html[dir="rtl"] .reader-bar { flex-direction: row-reverse; }
 @media (prefers-reduced-motion: reduce) {

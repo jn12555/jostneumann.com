@@ -1364,6 +1364,17 @@ function paperRect() {   // where the notebook is on screen right now
   const s = SPOTS.find(q => q.id === 'writing');
   return { x: xf.ox + (OX + s.x) * xf.s, y: xf.oy + (OY + s.y) * xf.s, w: s.w * xf.s, h: s.h * xf.s };
 }
+// the page's path: lying in the notebook, tilting up towards the reader as it rises, overshooting a little, settling flat
+function liftFrames(r, fin) {
+  const s = Math.max(.04, r.w / fin.width), cx = r.x + r.w / 2 - (fin.left + fin.width / 2), cy = r.y - fin.top, settle = '0 30px 90px rgba(0, 0, 0, .5), 0 2px 0 rgba(0, 0, 0, .06)';
+  return [
+    { transform: `translate(${cx}px, ${cy}px) scale(${s}) rotateX(74deg)`, opacity: 0, boxShadow: '0 1px 2px rgba(0, 0, 0, .3)', filter: 'brightness(.8)' },
+    { offset: .14, opacity: 1 },
+    { offset: .5, transform: `translate(${cx * .32}px, ${cy * .28 - 34}px) scale(${.4 + s * .6}) rotateX(26deg) rotateZ(-1.4deg)`, boxShadow: '0 70px 110px rgba(0, 0, 0, .5)', filter: 'brightness(.96)' },
+    { offset: .82, transform: 'translate(0, -8px) scale(1.012) rotateX(-3deg) rotateZ(.3deg)', boxShadow: '0 44px 100px rgba(0, 0, 0, .52)', filter: 'brightness(1.02)' },
+    { transform: 'none', opacity: 1, boxShadow: settle, filter: 'none' },
+  ];
+}
 function readerShell() {
   if (readerEl) return readerEl;
   readerEl = document.createElement('div');
@@ -1411,15 +1422,15 @@ async function openReader(slug) {
   sheet.replaceChildren(...main.childNodes);
   const h1 = sheet.querySelector('h1'); if (h1) h1.id = 'reader-title';
   el.hidden = false; el.setAttribute('aria-hidden', 'false'); sc.scrollTop = 0;
-  // the page lifts out of the notebook: start at the notebook's place and size, grow to the sheet
-  const fin = sheet.getBoundingClientRect(), r = paperRect();
+  // the page lifts out of the notebook (liftFrames), then the text inks in, line by line, and stays put for reading
   if (!reduce) {
-    sheet.style.transition = 'none';
-    sheet.style.transform = `translate(${r.x - fin.left}px, ${r.y - fin.top}px) scale(${r.w / fin.width})`; sheet.style.opacity = '.3';
-    void sheet.offsetWidth;
-    sheet.style.transition = '';
+    const fin = sheet.getBoundingClientRect(), r = paperRect(), cut = Math.max(0, fin.height - (sc.clientHeight - fin.top));
+    if (cut) sheet.style.clipPath = `inset(0 0 ${cut}px 0 round 3px)`;   // only the first screen of the page moves, so a long article stays a page
+    const lift = sheet.animate(liftFrames(r, fin), { duration: 1200, easing: 'cubic-bezier(.5, .05, .2, 1)', fill: 'backwards' });
+    lift.onfinish = () => { sheet.style.clipPath = ''; };
+    [...sheet.children].slice(0, 12).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(1.5px)' }, { opacity: 1, transform: 'none', filter: 'none' }],
+      { duration: 520, delay: 900 + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' }));
   }
-  sheet.style.transform = ''; sheet.style.opacity = '';
   el.classList.add('show');
   pageCount(); sc.focus({ preventScroll: true });
   sheet.querySelectorAll('video').forEach(m => m.replaceWith(m.cloneNode(true)));   // media moved in from the fetched page do not load again by themselves; fresh copies do
@@ -1433,14 +1444,23 @@ function closeReader() {
   goal = { fx: VW / 2, fy: portrait ? 128 : 132, z: 1, p: 0 };   // openPanel() takes over when Writing opens again
   if (!readerEl || readerEl.hidden) { document.body.classList.remove('reading'); if (!openId) document.body.classList.remove('panel-open'); return; }
   const el = readerEl, sheet = el.querySelector('.sheet'), done = () => {
-    el.hidden = true; el.setAttribute('aria-hidden', 'true'); sheet.style.transform = sheet.style.opacity = ''; sheet.replaceChildren();
+    el.hidden = true; el.setAttribute('aria-hidden', 'true'); sheet.getAnimations().forEach(a => a.cancel()); sheet.style.clipPath = ''; sheet.replaceChildren();
     document.body.classList.remove('reading'); if (!openId) document.body.classList.remove('panel-open');
   };
   el.classList.remove('show');
   if (reduce) { done(); return; }
-  const now = sheet.getBoundingClientRect(), r = paperRect();   // the page sinks back into the notebook
-  sheet.style.transform = `translate(${r.x - now.left}px, ${r.y - now.top}px) scale(${r.w / now.width})`; sheet.style.opacity = '0';
-  setTimeout(done, 480);
+  const sc = el.querySelector('.reader-scroll'), now = sheet.getBoundingClientRect(), r = paperRect();
+  let back;
+  if (sc.scrollTop < 40) {   // at the top: the page lies back down into the notebook
+    const cut = Math.max(0, now.height - (sc.clientHeight - now.top));
+    if (cut) sheet.style.clipPath = `inset(0 0 ${cut}px 0 round 3px)`;
+    back = sheet.animate(liftFrames(r, now), { duration: 700, direction: 'reverse', easing: 'cubic-bezier(.5, 0, .75, .35)', fill: 'forwards' });
+  } else {   // further down: the page sinks away and fades
+    back = sheet.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.94) rotateX(8deg)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5, 0, .75, .35)', fill: 'forwards' });
+  }
+  let closed = false;
+  const finish = () => { if (closed) return; closed = true; back.cancel(); done(); };
+  back.onfinish = finish; setTimeout(finish, 900);   // also if the browser holds animations back (a background tab)
 }
 function leaveReader() { location.hash = 'writing'; }
 // in the scene, a post opens on the paper; with a modifier key or in the text version it opens as a page
