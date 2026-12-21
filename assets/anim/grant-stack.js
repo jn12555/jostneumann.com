@@ -12,7 +12,7 @@ const STEPS = [
   ['Commercial investment lands', 'With part of the losses covered and records in place, the risk falls within what commercial capital accepts.'],
   ['The grant withdraws', 'Once results build up and the market can price the risk, the grant exits and commercial finance stays.'],
 ];
-const RISKS = [['Seasonality', 64, 38, .4], ['Currency risk', 150, 34, .8], ['No track record', 74, 56, 1.2], ['Small deals', 150, 56, 1.6]];
+const RISKS = [['Seasonality', 52, 38, .4], ['Currency risk', 134, 34, .8], ['No track record', 52, 56, 1.2], ['Small deals', 132, 56, 1.6]];
 
 function hex(c) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function mix(a, b, t) { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
@@ -185,12 +185,19 @@ function scene(g, R, t, sa, seed) {
   const drop = (i, s, speed, chance) => {
     if (hash(i * 11 + 5 + s) > chance) return;
     const x = Math.round(24 + hash(i * 3 + 1 + s) * 186), cyc = 150 / speed, y = 30 + (((t + hash(i * 7 + 2 + s) * cyc) % cyc) / cyc) * 150;
+    land(x, y);
+  };
+  const land = (x, y) => {
     const [stop, c] = hit(x);
     if (y < stop - 2) R(x, y, 1, 3, rgba(PAL.red, .85));
     else if (y - stop < 6) { if (c) { R(x - 1, stop - 1, 3, 1, lite(PAL.screen, .5)); R(x, stop - 2, 1, 1, '#ffffff'); } else R(x - 1, stop - 1, 3, 1, rgba(PAL.red, .7)); }
   };
   for (let i = 0; i < 80; i++) drop(i, 0, 90 + hash(i * 13) * 40, .9 * rain);
-  if (shock >= 0 && shock < 1.4) for (let i = 0; i < 60; i++) drop(i, seed * 101, 170, 1);
+  // the burst of a reader's shock falls on the shock's own clock, so it also runs while the story is paused
+  if (shock >= 0) for (let i = 0; i < 60; i++) {
+    const s = seed * 101, x = Math.round(24 + hash(i * 3 + 1 + s) * 186), y = 30 + (shock - hash(i * 7 + 2 + s) * .7) * 190;
+    if (y >= 30) land(x, y);
+  }
 
   // a reader's shock: a bolt from the cloud to the canopy or, without it, to the lodge
   let impact = null;
@@ -258,18 +265,21 @@ export function mount(fig, opts = {}) {
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   let said = -9, t = reduce ? 4.3 : 0, playing = !reduce, visible = false, last = 0, lastDraw = 0, raf = 0, shockAt = -9, seed = 1, chapter = -1;
   const now = () => performance.now() / 1000;
-  const size = () => { const k = Math.max(1, Math.ceil(stage.clientWidth * (devicePixelRatio || 1) / W)); if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; } };
+  const tagW = { c: 0, m: 0, h: 0 };   // label sizes in canvas pixels
+  const size = () => { const px = W / (stage.clientWidth || W); tagW.c = tConc.offsetWidth * px; tagW.m = tComm.offsetWidth * px; tagW.h = tConc.offsetHeight * px; const k = Math.max(1, Math.ceil(stage.clientWidth * (devicePixelRatio || 1) / W)); if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; } };
   const pos = (el, x, y, a) => { el.style.left = (x / W * 100) + '%'; el.style.top = (y / H * 100) + '%'; el.style.opacity = a; };
   function draw() {
     const sa = now() - shockAt, s = scene(g, R, t, sa, seed);
     o.imageSmoothingEnabled = false; o.drawImage(low, 0, 0, cv.width, cv.height);
     const vis = 1 - s.fade;
-    pos(tGrant, s.gb.x, s.gb.y - 25, s.grantIn > .4 && s.grantOut < .5 ? vis : 0);
-    pos(tConc, s.cb.x, s.cb.y - 25, vis); pos(tComm, s.mb.x, s.mb.y - 25, vis); pos(tRisk, 302.5, 62, vis);
+    pos(tGrant, s.gb.x, s.gb.y - 25, s.grantIn > .5 && s.grantOut < .5 ? vis : 0);
+    pos(tConc, s.cb.x, s.cb.y - 25, vis);
+    const near = Math.abs(s.mb.x - s.cb.x) < (tagW.c + tagW.m) / 2 + 2;   // side by side on a small screen: the commercial label stops above the concessional one
+    pos(tComm, s.mb.x, near ? Math.min(s.mb.y - 25, s.cb.y - 26 - tagW.h) : s.mb.y - 25, vis); pos(tRisk, 302.5, 62, vis);
     RISKS.forEach((r, i) => pos(tRisks[i], r[1], r[2], span(t, r[3], r[3] + .3) * (1 - span(t, 4.4, 5)) * vis));
     const yr = t >= 20 && t < 24.4; if (yr) tYear.textContent = 'Year ' + (1 + Math.min(4, Math.floor(span(t, 20, 24) * 4.999)));
     pos(tYear, 40, 26, yr ? vis : 0);
-    if (s.impact && sa < 1.6) { const msg = s.impact.onC ? 'The grant takes the first loss' : t >= 20 ? 'Risk now priced' : 'No one covers the loss'; if (tShock.textContent !== msg || said !== shockAt) { tShock.textContent = msg; if (said !== shockAt) { said = shockAt; live.textContent = msg; } } pos(tShock, s.impact.x, s.impact.y - 8, 1 - span(sa, 1.1, 1.6)); }
+    if (s.impact && sa < 1.6) { const msg = s.impact.onC ? 'The grant takes the first loss' : t >= 20 ? 'Risk now priced' : 'No one covers the loss'; if (tShock.textContent !== msg || said !== shockAt) { tShock.textContent = msg; if (said !== shockAt) { said = shockAt; live.textContent = ''; setTimeout(() => { live.textContent = msg; }, 60); } } pos(tShock, s.impact.x, s.impact.y - 8, 1 - span(sa, 1.1, 1.6)); }
     else tShock.style.opacity = 0;
     const ch = Math.min(4, Math.floor(t / LEN));
     fills.forEach((b, i) => { b.firstChild.firstChild.style.width = (i < ch ? 100 : i > ch ? 0 : (t - ch * LEN) / LEN * 100) + '%'; b.classList.toggle('on', i === ch); });
@@ -281,7 +291,7 @@ export function mount(fig, opts = {}) {
   }
   function loop(ts) {
     raf = 0;
-    if (!cv.isConnected) { io && io.disconnect(); return; }   // the reader closed or the page changed
+    if (!cv.isConnected) { stop(); return; }   // the reader closed or the page changed
     const s = ts / 1000, dt = Math.min(.1, s - (last || s)); last = s;
     if (playing) t = (t + dt) % ALL;
     if (s - lastDraw >= 1 / 31) { lastDraw = s; draw(); }   // about thirty frames a second, like the scene
@@ -295,11 +305,14 @@ export function mount(fig, opts = {}) {
   shockBtn.addEventListener('click', shockNow);
   cv.addEventListener('click', shockNow);
   label();
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) kick(); }), { root: opts.root || null, threshold: .15 }) : null;
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (!cv.isConnected) { stop(); return; } es.forEach(e => { visible = e.isIntersecting; if (visible) kick(); }); }, { root: opts.root || null, threshold: .15 }) : null;
   if (io) io.observe(stage); else visible = true;
-  document.addEventListener('visibilitychange', kick);
-  if ('ResizeObserver' in window) new ResizeObserver(() => { size(); draw(); }).observe(stage);
-  addEventListener('resize', () => { size(); draw(); });
+  const off = new AbortController(), fit = () => { if (!cv.isConnected) { stop(); return; } size(); draw(); };
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(fit) : null; if (ro) ro.observe(stage);
+  function stop() { visible = false; if (raf) cancelAnimationFrame(raf); raf = 0; off.abort(); if (io) io.disconnect(); if (ro) ro.disconnect(); }   // the page holds on to nothing
+  document.addEventListener('visibilitychange', kick, { signal: off.signal });
+  addEventListener('resize', fit, { signal: off.signal });
+  if (document.fonts) document.fonts.ready.then(fit);
   size(); draw(); kick();
-  return { seek(v) { t = v; draw(); }, pause() { playing = false; label(); }, get t() { return t; } };
+  return { stop, seek(v) { t = v; draw(); }, pause() { playing = false; label(); }, get t() { return t; } };
 }

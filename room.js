@@ -1353,7 +1353,12 @@ panel.addEventListener('touchend', e => {
 // ---------- reading a post on paper: the camera zooms into the notebook and the page lifts out of it ----------
 // Posts open in the scene instead of a new page (the text version and direct links still use the post page). The text
 // is read from the post page itself, so it stays the only source; it is set as dark ink on warm paper for long reading.
-let reading = null, readerEl = null;
+let reading = null, readerEl = null, closing = null, roomRest = Infinity;   // roomRest: from this moment the room behind the page holds still
+let behind = [];   // what the open page covers: out of reach for keyboard and screen readers while it is open
+function coverRoom(on) {
+  if (on) { behind = [...document.body.children].filter(e => e !== readerEl && !e.inert); behind.forEach(e => { e.inert = true; }); }
+  else { behind.forEach(e => { e.inert = false; }); behind = []; }
+}
 const postLink = slug => [...document.querySelectorAll('#writing .posts a, .panel .posts a')].find(a => new RegExp('posts/' + slug + '\\.html$').test(a.getAttribute('href')));
 function aimPaper() {
   const s = SPOTS.find(q => q.id === 'writing');
@@ -1408,6 +1413,7 @@ async function loadPost(url) {
 }
 async function openReader(slug) {
   if (reading === slug) return;
+  if (closing) closing();   // a page still sinking back is put away first
   const a = postLink(slug); if (!a) { location.hash = 'writing'; return; }
   const url = a.href;
   reading = slug;
@@ -1427,21 +1433,22 @@ async function openReader(slug) {
     const fin = sheet.getBoundingClientRect(), r = paperRect(), cut = Math.max(0, fin.height - (sc.clientHeight - fin.top));
     if (cut) sheet.style.clipPath = `inset(0 0 ${cut}px 0 round 3px)`;   // only the first screen of the page moves, so a long article stays a page
     const lift = sheet.animate(liftFrames(r, fin), { duration: 1200, easing: 'cubic-bezier(.5, .05, .2, 1)', fill: 'backwards' });
-    lift.onfinish = () => { sheet.style.clipPath = ''; };
+    const whole = () => { sheet.style.clipPath = ''; }; lift.onfinish = whole; setTimeout(whole, 1600);   // also if the browser holds the animation back
     [...sheet.children].slice(0, 12).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(1.5px)' }, { opacity: 1, transform: 'none', filter: 'none' }],
       { duration: 520, delay: 900 + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' }));
   }
   el.classList.add('show');
+  coverRoom(true); roomRest = performance.now() + 1800;   // the camera has arrived by then
   pageCount(); sc.focus({ preventScroll: true });
   sheet.querySelectorAll('video').forEach(m => m.replaceWith(m.cloneNode(true)));   // media moved in from the fetched page do not load again by themselves; fresh copies do
-  sheet.querySelectorAll('figure[data-src]').forEach(f => import(f.dataset.src).then(m => m.mount(f, { root: sc })).catch(() => {}));   // a live figure, drawn in the page
+  sheet.querySelectorAll('figure[data-src]').forEach(f => import(f.dataset.src).then(m => { if (f.isConnected) { m.mount(f, { root: sc }); pageCount(); } }).catch(() => {}));   // a live figure, drawn in the page
   const v = sheet.querySelector('.anim video');   // the post's animation plays only while it is in view
   if (v && !reduce && 'IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? v.play().catch(() => {}) : v.pause()), { root: sc }).observe(v);
   else if (v) { v.preload = 'metadata'; v.controls = true; }
 }
 function closeReader() {
   if (!reading) return;
-  reading = null;
+  reading = null; roomRest = Infinity; coverRoom(false);
   goal = { fx: VW / 2, fy: portrait ? 128 : 132, z: 1, p: 0 };   // openPanel() takes over when Writing opens again
   if (!readerEl || readerEl.hidden) { document.body.classList.remove('reading'); if (!openId) document.body.classList.remove('panel-open'); return; }
   const el = readerEl, sheet = el.querySelector('.sheet'), done = () => {
@@ -1460,7 +1467,8 @@ function closeReader() {
     back = sheet.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.94) rotateX(8deg)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5, 0, .75, .35)', fill: 'forwards' });
   }
   let closed = false;
-  const finish = () => { if (closed) return; closed = true; back.cancel(); done(); };
+  const finish = () => { if (closed) return; closed = true; closing = null; back.cancel(); done(); };
+  closing = finish;
   back.onfinish = finish; setTimeout(finish, 900);   // also if the browser holds animations back (a background tab)
 }
 function leaveReader() { location.hash = 'writing'; }
@@ -1638,6 +1646,7 @@ updateTimeChip(); setInterval(updateTimeChip, 10000);   // also runs while the a
 function frame(now) {
   requestAnimationFrame(frame);
   if (lofi() || document.hidden || now - last < (vw < 760 ? 50 : 30)) return;   // about 20 fps on phones, 33 on larger screens
+  if (reading && now > roomRest) { t0 += now - last; last = now; return; }   // resting behind an open page; the scene clock stops too
   const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const t = reduce ? 4 : (now - t0) / 1000 + AT;
   if (!FIXED && now - envT > 30000) { envT = now; updateEnv(); }
@@ -1653,7 +1662,7 @@ function frame(now) {
   render(t);
   if (now - chipT > 1000) { chipT = now; updateTimeChip(); }
 }
-addEventListener('resize', () => { fitShrink = 0; layout(); cur = { ...goal, p: cur.p }; });
+addEventListener('resize', () => { if (reading && roomRest < Infinity) roomRest = performance.now() + 600; fitShrink = 0; layout(); cur = { ...goal, p: cur.p }; });
 layout(); cur = { ...goal };
 setMode(lofi(), false);
 requestAnimationFrame(frame);
