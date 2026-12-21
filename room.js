@@ -9,6 +9,7 @@
 'use strict';
 const W = 384, H = 216, TAU = Math.PI * 2;   // the back wall: glass between two side walls, centred in the picture (x 192 = 240 on screen)
 const VW = 480, VH = 270, OX = 48, OY = 20;   // displayed room (perspective shell) and where the back wall sits in it
+let ET = 0, EB = 0;                              // extra rows of ceiling and floor, so that windows less wide than 16:9 still show both side walls (setExt)
 const html = document.documentElement;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -852,10 +853,10 @@ function drawLight(c) {
   c.globalCompositeOperation = 'source-over';
 }
 function drawVignette() {
-  vx.clearRect(0, 0, VW, VH);
+  vx.clearRect(0, -ET, VW, VH + ET + EB);
   const g = vx.createRadialGradient(VW / 2, VH / 2 + 4, 130, VW / 2, VH / 2, 300);
   g.addColorStop(0, 'rgba(8,6,12,0)'); g.addColorStop(1, `rgba(8,6,12,${ENV.vig})`);
-  vx.fillStyle = g; vx.fillRect(0, 0, VW, VH);
+  vx.fillStyle = g; vx.fillRect(0, -ET, VW, VH + ET + EB);
 }
 function updateEnv() { ENV = envAt(hourNow()); drawLight(lx); drawVignette(); if (typeof updateShell === 'function') updateShell(); }
 
@@ -1080,7 +1081,7 @@ function drawArtLive(c, t) {
       const [sx, y0] = ARTGEO.at(2 + x, 3), [, y1] = ARTGEO.at(2 + x, 3 + TH);
       w.drawImage(TOPO_C, x, 0, 1, TH, Math.round(sx), Math.round(y0), 1, Math.round(y1) - Math.round(y0));
     }
-    w.globalCompositeOperation = 'multiply'; w.drawImage(SHL, 0, 0);
+    w.globalCompositeOperation = 'multiply'; w.drawImage(SHL, 0, -ET);
     w.globalCompositeOperation = 'destination-in'; w.drawImage(TOPO_MASK(), 0, 0);
     w.globalCompositeOperation = 'source-over';
   }
@@ -1098,8 +1099,9 @@ function TOPO_MASK() {
 
 function drawShellBack(c) {
   // pale ceiling with fine slats running towards the vanishing point and a recessed light line along the glass
-  poly(c, [[0, -6], [VW, -6], [OX + W, OY], [OX, OY]], '#2e2c2a');
-  for (let x = OX; x <= OX + W; x += 12) strokePath(c, [[x, OY], [toY(x, OY, -6), -6]], '#373431');
+  const top = -6 - ET, low = VH + EB;
+  poly(c, [[0, top], [VW, top], [VW, -6], [OX + W, OY], [OX, OY], [0, -6]], '#2e2c2a');
+  for (let x = OX; x <= OX + W; x += 12) strokePath(c, [[x, OY], [toY(x, OY, top), top]], '#373431');
   r(c, OX, OY - 2, W, 2, '#b8ae9c');
   // smooth plaster side walls with a soft shadow into the corners and a thin skirting
   for (const side of [-1, 1]) {                                                    // both side walls, so the glass is centred
@@ -1110,9 +1112,9 @@ function drawShellBack(c) {
     r(c, x0 - (side < 0 ? 0 : 1), OY, 1, 196, '#262422');
   }
   // light oak floor with wide boards, and the wool rug running on from the back wall
-  poly(c, [[OX, OY + 196], [OX + W, OY + 196], [VW, toX(OX + W, OY + 196, VW)], [VW, VH], [0, VH], [0, toX(OX, OY + 196, 0)]], '#57402f');
-  for (let x = -260; x <= VW + 260; x += 30) strokePath(c, [[x, OY + 196], [toY(x, OY + 196, VH), VH]], '#46332a');
-  for (const y of [OY + 226, OY + 244]) r(c, 0, y, VW, 1, '#46332a');
+  poly(c, [[OX, OY + 196], [OX + W, OY + 196], [VW, toX(OX + W, OY + 196, VW)], [VW, low], [0, low], [0, toX(OX, OY + 196, 0)]], '#57402f');
+  for (let x = -260; x <= VW + 260; x += 30) strokePath(c, [[x, OY + 196], [toY(x, OY + 196, low), low]], '#46332a');
+  for (const y of [OY + 226, OY + 244, OY + 270, OY + 306, OY + 354]) if (y < low) r(c, 0, y, VW, 1, '#46332a');
   const ry = OY + 216, rb = 262;
   poly(c, [[OX + 88, ry], [OX + 296, ry], [toY(OX + 296, ry, rb), rb], [toY(OX + 88, ry, rb), rb]], '#45413e');
   r(c, toY(OX + 88, ry, rb), rb, toY(OX + 296, ry, rb) - toY(OX + 88, ry, rb), 1, '#33302e');
@@ -1178,28 +1180,39 @@ const lite = (c, t) => mix(c, '#ffffff', t);
 // light for the shell, from the same sources as the back wall
 function drawShellLight(c) {
   const E = ENV;
-  c.globalCompositeOperation = 'source-over'; c.fillStyle = E.ambient; c.fillRect(0, 0, VW, VH);
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = E.ambient; c.fillRect(0, -ET, VW, VH + ET + EB);
   c.globalCompositeOperation = 'lighter';
   glow(c, OX + W / 2, OY + 80, 340, E.winCol, E.winA * 1.05);
   glow(c, OX + GEO.lamp.light[0], OY + GEO.lamp.light[1], 180, '#ffa860', .75 * E.lamp);
   glow(c, OX + MON.x + MON.w / 2, OY + 112, 120, '#6a88c0', .3);
   glow(c, VW / 2, 160, 280, '#b07050', .2 + .2 * E.lamp);
   const sun = sunInfo(E);
-  if (sun) for (const [x0, x1] of GEO.panesX) poly(c, [[OX + x0 + sun.dx * 1.4, OY + 222], [OX + x1 + sun.dx * 1.4, OY + 222], [OX + x1 + sun.dx * 2.2 + 18, VH - 6], [OX + x0 + sun.dx * 2.2 - 18, VH - 6]], rgba(sun.col, .4 * sun.s));
+  if (sun) {   // the sun through the panes; on the taller floor the light runs on and fades out
+    const yS = OY + 222, yE = EB ? Math.min(VH + EB, VH + 60) : VH - 6, k = (yE - yS) / (VH - 6 - yS); let col = rgba(sun.col, .4 * sun.s);
+    if (EB) { col = c.createLinearGradient(0, VH - 20, 0, VH + 60); col.addColorStop(0, rgba(sun.col, .4 * sun.s)); col.addColorStop(1, rgba(sun.col, 0)); }
+    for (const [x0, x1] of GEO.panesX) poly(c, [[OX + x0 + sun.dx * 1.4, yS], [OX + x1 + sun.dx * 1.4, yS], [OX + x1 + sun.dx * (1.4 + .8 * k) + 18 * k, yE], [OX + x0 + sun.dx * (1.4 + .8 * k) - 18 * k, yE]], col);
+  }
   c.globalCompositeOperation = 'source-over';
 }
 // light the static shell layers once per change of the hour
 function litLayer(dst, src) {
   const d = dst.getContext('2d');
-  d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, VW, VH); d.drawImage(src, 0, 0);
-  d.globalCompositeOperation = 'multiply'; d.drawImage(SHL, 0, 0);
-  d.globalCompositeOperation = 'destination-in'; d.drawImage(src, 0, 0);
+  d.globalCompositeOperation = 'source-over'; d.clearRect(0, -ET, VW, VH + ET + EB); d.drawImage(src, 0, -ET);
+  d.globalCompositeOperation = 'multiply'; d.drawImage(SHL, 0, -ET);
+  d.globalCompositeOperation = 'destination-in'; d.drawImage(src, 0, -ET);
   d.globalCompositeOperation = 'source-over';
 }
 function updateShell() { drawShellLight(sl); litLayer(LITB, SHB); litLayer(LITF, SHF); }
 drawShellBack(sb); drawShellFront(sf);
 
 updateEnv();
+// the room grows upwards (more ceiling) and downwards (more floor); every layer drawn over the whole room keeps its own coordinates
+function setExt(top, low) {
+  if (top === ET && low === EB) return;
+  ET = top; EB = low; topoStep = -1;
+  for (const c of [cv, VIG, SHB, SHF, SHL, LITB, LITF]) { c.height = VH + ET + EB; c.getContext('2d').setTransform(1, 0, 0, 1, 0, ET); }
+  drawShellBack(sb); drawShellFront(sf); updateEnv();
+}
 
 function render(t) {
   o.clearRect(0, 0, W, H);
@@ -1212,13 +1225,13 @@ function render(t) {
   ax.globalCompositeOperation = 'source-over';
   o.drawImage(A, 0, 0);
   drawEmissive(o, t, hover || (openId && SPOTS.find(s => s.id === openId)));
-  oc.clearRect(0, 0, VW, VH);
-  oc.drawImage(LITB, 0, 0);
+  oc.clearRect(0, -ET, VW, VH + ET + EB);
+  oc.drawImage(LITB, 0, -ET);
   drawArtLive(oc, t);
   oc.drawImage(IN, OX, OY);
-  oc.drawImage(LITF, Math.round(-PX * 3), Math.round(-PY * 1.5));
+  oc.drawImage(LITF, Math.round(-PX * 3), Math.round(-PY * 1.5) - ET);
   oc.save(); oc.translate(OX, OY); drawHover(oc, t, hover); oc.restore();
-  oc.drawImage(VIG, 0, 0);
+  oc.drawImage(VIG, 0, -ET);
 }
 
 // ---------- view: cover the viewport, zoom to an object when its panel opens ----------
@@ -1228,11 +1241,15 @@ const HEAD = 56;
 let fitShrink = 0, vw = 0, vh = 0, portrait = false, s0 = 1, cur = { fx: VW / 2, fy: 132, z: 1, p: 0 }, goal = { ...cur }, xf = { ox: 0, oy: 0, s: 1 };
 let hover = null, openId = null;
 
+const cover = () => Math.max(vw / VW, vh / VH);      // the scale at which the 16:9 room covers the window
 function layout() {
   vw = innerWidth; vh = innerHeight;
   portrait = vw / vh <= 1 || (vw <= 760 && vh > 520);   // phones held sideways (short screens) use the side panel
   // portrait: a band under the header, leaving room below for the name and the section buttons
-  s0 = portrait ? Math.max(.6, Math.min(vw / VW, (vh - HEAD - 380 - fitShrink) / VH)) : Math.max(vw / VW, vh / VH);   // phones: the whole room, as on a laptop
+  s0 = portrait ? Math.max(.6, Math.min(vw / VW, (vh - HEAD - 380 - fitShrink) / VH)) : Math.min(cover(), vw / 474);   // phones: the whole room, as on a laptop
+  // landscape windows less wide than 16:9: the full width of the room, framed print included, with more ceiling and floor instead of cropped walls
+  const extra = portrait ? 0 : Math.max(0, Math.ceil(vh / s0 - VH - .01)), up = Math.round(extra * .42);
+  setExt(up, extra - up);
   document.documentElement.style.setProperty('--band-bottom', Math.round(HEAD + VH * s0) + 'px');
   stackPortrait();
   if (!openId) { goal.fx = VW / 2; goal.fy = portrait ? 128 : 132; }
@@ -1267,7 +1284,7 @@ function aim(id) {
   }
   const aw = portrait ? vw : vw - pb.w, ah = portrait ? vh - pb.h - HEAD : vh - HEAD;
   goal.fx = OX + s.x + s.w / 2; goal.fy = OY + s.y + s.h / 2;
-  goal.z = clamp(Math.min(aw * fit / (s.w * s0), ah * fit / (s.h * s0)), 1, portrait ? 2.7 : 1.8);   // frame the object with some of the room around it; phones start from the whole room, so they may come closer
+  goal.z = clamp(Math.min(aw * fit / (s.w * s0), ah * fit / (s.h * s0)), 1, portrait ? 2.7 : 1.8 * cover() / s0);   // frame the object with some of the room around it; phones start from the whole room, so they may come closer
   const sc = s0 * goal.z;
   if (m && aw / 2 - (goal.fx - OX - m.x) * sc < 2) goal.fx = OX + m.x + (aw / 2 - 8) / sc;   // too wide for the space: the whole screen first, 8 px from the left edge
   goal.p = 1;
@@ -1281,9 +1298,9 @@ function place() {
   const right = portrait ? vw : vw - pb.w * cur.p;     // the scene may slide under the open panel
   ox = VW * s > right ? clamp(ox, right - VW * s, 0) : (right - VW * s) / 2;   // slide whenever the room is wider than the space beside the panel
   const bottom = portrait ? vh - pb.h * cur.p : vh;    // on phones the room may slide up behind the bottom sheet
-  if (!portrait || cur.p > 0) oy = clamp(oy, Math.min(0, bottom - VH * s), portrait ? HEAD : 0);
+  if (!portrait || cur.p > 0) oy = clamp(oy, Math.min(ET * s, bottom - (VH + EB) * s), portrait ? HEAD : ET * s);
   xf = { ox, oy, s };
-  cv.style.transform = `translate(${ox.toFixed(2)}px,${oy.toFixed(2)}px) scale(${s.toFixed(4)})`;
+  cv.style.transform = `translate(${ox.toFixed(2)}px,${(oy - ET * s).toFixed(2)}px) scale(${s.toFixed(4)})`;
 }
 function toNative(cx, cy) { return { x: (cx - xf.ox) / xf.s - OX, y: (cy - xf.oy) / xf.s - OY }; }   // back-wall coordinates
 function hit(p) { return SPOTS.find(s => p.x >= s.x - 3 && p.x <= s.x + s.w + 3 && p.y >= s.y - 3 && p.y <= s.y + s.h + 3) || null; }

@@ -1,9 +1,9 @@
 // One-line print for the cabin wall (Personal Website, room.js). A classic script: it sets window.LINEART.
 // draw(t, put) paints the 32 x 92 picture at t seconds through put(x, y, '#rrggbb'); the picture depends only on t and loops
 // every T seconds. A single ink line on cream paper draws a subject, keeps it gently alive, then flows without lifting into
-// the next, in homage to famous works: Hokusai's Great Wave, Van Gogh's Starry Night, Banksy's Girl with Balloon, Picasso's
-// Dove of Peace, a graffiti piece by the Berlin crew 1UP, Munch's Scream, the bust of Nefertiti, Leonardo's Vitruvian Man, Klimt's
-// Tree of Life, the Cueva de las Manos and Vermeer's Girl with a Pearl Earring. Red marks the accents; some areas are sprayed in red.
+// the next: urban and alternative art. Two are homages (a piece by the Berlin crew 1UP, Banksy's Girl with Balloon); the other
+// nine are original drawings in the idioms of the street: a stencil fox, trainers on a wire, a mural, a mixtape, pixacao, a sound
+// system, a skate deck, a painted train and yarn bombing. Red marks the accents; some areas are sprayed in red.
 (function () {
   const W = 32, H = 92, N = 480, MORPH = 1.9, HOLD = 7.6, SEG = MORPH + HOLD, TAU = Math.PI * 2;
   const PAPER = '#f3eee5', GRAIN = '#e6e0d4', INK = '#1d1d22', SOFT = '#7a756c', RED = '#d6402f';
@@ -15,34 +15,57 @@
   const arc = (cx, cy, rx, ry, a0, a1, n, f) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n, rr = f ? f(a) : 1; return [cx + Math.cos(a) * rx * rr, cy + Math.sin(a) * ry * rr]; });
   const S = (pts, tag = 'ink', o = {}) => ({ pts, tag, ...o });         // one stroke of the line; between strokes the pen moves unseen; o.fill sprays its inside
 
-  // ---- eleven homages, each in one line; they return their strokes at time t (u = seconds since the subject was reached)
+  // ---- eleven works, each in one line; they return their strokes at time t (u = seconds since the subject was reached)
   const heartPts = (cx, cy, k, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI + TAU * i / n, s = Math.sin(a); return [cx + 16 * s * s * s * k, cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k]; });
   const SUBJECTS = [
-    (t) => {                                                             // after Hokusai, The Great Wave off Kanagawa: the curling wave, Fuji in the trough, a red seal
-      const sw = Math.sin(t * 1.4) * .7, ph = t * 2.2;
-      const wave = [[3, 82], [4, 70], [6, 58], [9, 46], [13, 36], [17, 29], [21, 25 + sw * .4], [25 + sw * .6, 24.2], [28 + sw, 26.4], [29.4 + sw, 30.4],
-        [28.2 + sw, 33.6], [26.8 + sw * .8, 31.2], [26.2 + sw * .8, 35], [24.6 + sw * .6, 32.4], [24, 36.4], [22.4, 33.8], [21.8, 37.8], [20.2, 35.4],
-        [19, 39.5], [17.6, 44.5], [17, 51], [18, 58], [20.5, 65], [24, 71], [29, 75]];
-      const sea = Array.from({ length: 14 }, (_, i) => [3 + i * 2, 85 + Math.sin(ph + i * 1.6) * 1.1]);
+    (t, u) => {                                                          // a graffiti piece by 1UP: block letters with a 3D shadow, sprayed red, with drips
+      const ONE = [[9, 11], [16, 7], [19.5, 7], [19.5, 26], [23, 26], [23, 31], [9, 31], [9, 26], [13, 26], [13, 15], [9, 16], [9, 11]];
+      const U = [[6, 35], [12, 35], [12, 50], [20, 50], [20, 35], [26, 35], [26, 52.5], [22, 57], [10, 57], [6, 52.5], [6, 35]];
+      const P = [[7, 61], [21, 61], [26, 65], [26, 72], [21, 76], [13, 76], [13, 84], [7, 84], [7, 61]];
+      const HOLE = [[13, 66], [19, 66], [20, 68], [20, 69.5], [19, 71], [13, 71], [13, 66]];
+      const sh = pts => pts.map(([x, y]) => [x + 1.6, y + 1.6]), drip = clamp((u - 3) / 4);
       return [
-        S(wave), S([[6, 74], [9, 60], [13, 49], [17.5, 40]]), S([[10, 79], [12, 68], [15, 58]]), S([[14, 33], [18.5, 29.5], [23, 28]]),
-        S([[20, 84], [24, 77], [25.5, 76], [27, 77], [29, 82]]), S([[23, 79], [24.2, 78.2], [25.4, 79.6], [26.6, 78.2], [27.6, 79.2]]),
-        S([[6, 83], [15, 81]]), S(sea),
-        S([[25, 4], [29, 4], [29, 12], [25, 12], [25, 4]], 'red', { fill: RED }),
+        S(sh(ONE), 'soft'), S(sh(U), 'soft'), S(sh(P), 'soft'),
+        S(ONE, 'ink', { fill: RED }), S(U, 'ink', { fill: RED }), S(P, 'ink', { fill: RED, holes: [HOLE] }), S(HOLE),
+        S([[15, 31], [15, 31.5 + 3 * drip]], 'red'), S([[11, 57], [11, 57.5 + 2.4 * drip]], 'red'), S([[21, 56], [21, 56.5 + 3.4 * drip]], 'red'), S([[9, 84], [9, 84.5 + 2.6 * drip]], 'red'),
       ];
     },
-    (t) => {                                                             // after Van Gogh, The Starry Night: the cypress, a turning swirl, stars and a red crescent
-      const rot = t * .55, sp = (cx, cy, r0, r1, turns, n) => Array.from({ length: n + 1 }, (_, i) => { const q = i / n, a = rot + q * turns * TAU, r = r0 + (r1 - r0) * q; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * .85]; });
-      const star = (x, y, i) => S(arc(x, y, .8 + .5 * Math.max(0, Math.sin(t * 2.4 + i * 1.7)), .8 + .5 * Math.max(0, Math.sin(t * 2.4 + i * 1.7)), 0, TAU, 8));
-      const flow = Array.from({ length: 10 }, (_, i) => [12 + i * 1.9, 51 + Math.sin(t * 1.3 + i * .9) * 1.2]);
+    (t, u) => {                                                          // stencil: a fox with a spray can puts a red star on the wall
+      const n = clamp((u - 1.6) / 3), st = Array.from({ length: 6 }, (_, i) => { const a = -Math.PI / 2 + i * TAU * .4; return [15.5 + Math.cos(a) * 12, 23 + Math.sin(a) * 13]; });
+      const k = n * 5, w = Math.floor(k), part = n >= 1 ? st : [...st.slice(0, w + 1), [st[w][0] + (st[w + 1][0] - st[w][0]) * (k - w), st[w][1] + (st[w + 1][1] - st[w][1]) * (k - w)]];
+      const e = Math.sin(t * 5) > .9 ? 1.4 : 0, tl = Math.sin(t * 1.4) * 1.2, puff = Math.floor(t * 8);
       return [
-        S([[6, 86], [4.5, 78], [5.5, 72], [3.5, 64], [5, 56], [3.8, 48], [5.6, 40], [5, 32], [6.8, 24], [7.6, 14], [8.8, 24], [10.6, 32], [9.6, 40], [11.4, 48], [10, 56], [11.6, 64], [9.8, 72], [10.8, 78], [9.5, 86]].map(([x, y]) => [7.6 + (x - 7.6) * 1.55 + Math.sin(t * 2 + y * .3) * .35, y])),
-        S([[6.4, 80], [6, 66], [7, 52], [6.6, 38], [7.6, 24]].map(([x, y]) => [7.6 + (x - 7.6) * 1.55, y])), S([[8.6, 76], [9, 60], [8.4, 46], [8.6, 32]].map(([x, y]) => [7.6 + (x - 7.6) * 1.55, y])),
-        S(sp(19, 30, .8, 7.5, 2, 44)), S(sp(25, 43, .6, 3.4, 1.4, 20)), S(flow),
-        S([...arc(25.5, 13, 3, 3, -.9, Math.PI + .9, 16), ...arc(26.6, 12.2, 2.4, 2.4, Math.PI + .7, -.7, 14)], 'red', { fill: RED }),
-        star(14, 15, 0), star(20.5, 11, 1), star(12.5, 38, 2), star(27.5, 30, 3),
-        S([[11, 64], [16, 61], [22, 63], [29, 60]]),
-        S([[11, 74], [13, 74], [13, 70], [15, 68], [17, 70], [17, 74], [19, 74], [19, 71], [21, 69.5], [23, 71], [23, 74], [24.5, 74], [24.5, 66], [25.5, 61], [26.5, 66], [26.5, 74], [29, 74]]),
+        S(part, 'red'), S(part.map(([x, y]) => [x + .9, y + .5]), 'red'),
+        S([[8, 87], [6.6, 80], [8, 72], [11, 66], [9.6, 61], [8, 56], [8.4, 46 + e], [12.4, 51], [16, 51], [20, 46], [20.4, 55], [26, 59.4], [20, 62.4], [18.4, 66], [20, 74], [20.6, 87], [8, 87]], 'ink', { fill: INK, holes: [[[15, 68], [17.6, 71], [18, 80], [15, 80], [13.6, 74], [15, 68]], [[17, 55], [19, 55], [19, 57], [17, 57], [17, 55]]] }),
+        S([[8, 86], [3.6, 85], [2 + tl * .4, 77], [4 + tl, 67], [6.6, 74], [7.6, 80], [8, 86]], 'ink', { fill: INK }), S([[2.6 + tl * .7, 72], [4 + tl, 66.4], [5.6 + tl * .4, 72]], 'red', { fill: RED }),
+        S([[19, 71], [25.6, 68]]), S([[19, 72.4], [25.6, 69.4]]), S([[25, 61.6], [29, 61.6], [29, 72], [25, 72], [25, 61.6]], 'ink', { fill: RED }), S([[26, 60], [28, 60]]),
+        ...(n < 1 ? [0, 1, 2, 3].map(i => S([[25 + rnd(puff, i) * 4, 50 + rnd(i, puff) * 7], [25.6 + rnd(puff, i) * 4, 50 + rnd(i, puff) * 7]], 'red')) : []),
+      ];
+    },
+    (t) => {                                                             // a pair of trainers thrown over a wire, swinging above the rooftops
+      const sag = x => 15 + Math.sin((x - 1) / 30 * Math.PI) * 3, a0 = Math.sin(t * 1.5) * .13, a1 = Math.sin(t * 1.5 - .5) * .16;
+      const rot = (pts, a, ox) => pts.map(([x, y]) => { const c = Math.cos(a), s = Math.sin(a), dx = x + ox - 16, dy = y - 18; return [16 + dx * c - dy * s, 18 + dx * s + dy * c]; });
+      const shoe = (dx, y, a, f) => { const m = p => rot(p.map(([x, z]) => [x, z + y]), a, dx); return [
+        S(m([[-6, 0], [1, 0], [1.6, 5], [5, 7.6], [9.4, 9], [10, 12], [-6, 12], [-6, 0]]), 'ink', { fill: f }), S(m([[-6.6, 12], [10.4, 12], [10, 14.4], [-6.4, 14.4], [-6.6, 12]]), 'ink', { fill: '#ffffff' }),
+        S(m([[-1, 3], [2, 3]]), 'ink'), S(m([[0, 5.6], [3.4, 5.4]]), 'ink'), S(m([[6.4, 8], [6.4, 11.4]]), 'ink')]; };
+      const b = Math.abs(Math.sin(t * 3)) > .96 ? 1 : 0;
+      return [
+        S(Array.from({ length: 16 }, (_, i) => [1 + i * 2, sag(1 + i * 2)])),
+        S([[5, 15], [4, 11], [5.4, 8], [7.4, 7.4 + b], [9, 8.4 + b], [7.6, 9.4], [8, 13], [6.8, 15], [5, 15]], 'ink', { fill: INK }),
+        S(rot([[0, 18], [-2, 30]], a0, 15)), S(rot([[0, 18], [2, 44]], a1, 17)),
+        ...shoe(14, 30, a0, RED), ...shoe(18, 47, a1, INK),
+        S([[1, 78], [6, 78], [6, 73], [9, 73], [9, 78], [13, 78], [13, 70], [21, 70], [21, 80], [25, 80], [25, 75], [30, 75]], 'soft'), S([[16, 74], [18, 74]], 'soft'), S([[16, 78], [18, 78]], 'soft'), S([[3, 83], [5, 83]], 'soft'), S([[26, 84], [28, 84]], 'soft'),
+      ];
+    },
+    (t, u) => {                                                          // a mural on a fire wall: a red whale dives down the house while the painter rides the lift
+      const y = 46 + Math.sin(t * .55) * 22, f = Math.sin(t * 1.2) * 1.2, arm = Math.sin(t * 6) * 1.2;
+      return [
+        S([[2.4, 87], [2.4, 13], [8, 6], [16, 6], [22, 13], [22, 87]]), S([[17, 7], [17, 3], [20, 3], [20, 10]]),
+        S([[12, 29], [10, 25], [5, 23.6 - f], [4, 17 - f], [8, 17], [12, 21.6], [16, 17], [20.4, 17 + f], [19.4, 23.6 + f], [14.4, 25], [13, 29], [16, 36], [19.4, 45], [20.6, 56], [20, 66], [16.6, 73], [12, 75], [7.6, 73], [4.6, 66], [4.4, 55], [6.4, 45], [9.6, 36], [12, 29]], 'red', { fill: RED, holes: [[[13, 55], [19, 55], [19, 66], [16, 71.6], [13, 72], [13, 55]], [[6, 61], [8, 61], [8, 63], [6, 63], [6, 61]]] }),
+        S([[15, 56], [15, 71]], 'red'), S([[17, 56], [17, 69]], 'red'), S([[7, 62], [7, 62.4]]),
+        S([[6, 50], [10, 47], [11.6, 52 + f], [9, 58 + f], [8.6, 52], [6, 50]], 'ink', { fill: INK }),
+        S([[9, 87], [9, 79], [14, 79], [14, 87]], 'soft'), S([[27, 82], [30, 68 + (y - 46) * .2], [26.6, y + 4]]), S([[23, 87], [23, 82], [30.4, 82], [30.4, 87], [23, 87]], 'ink', { fill: INK }),
+        S([[23.6, y], [23.6, y + 4], [29.4, y + 4], [29.4, y], [23.6, y]]), S(arc(26.8, y - 5, 1, 1.2, 0, TAU, 8), 'ink', { fill: INK }), S([[26.8, y - 3.6], [26.8, y]]), S([[26.8, y - 2.6], [23.4, y - 3.4 + arm], [21, y - 3 + arm]]), S([[20.6, y - 4 + arm], [20.6, y - 2 + arm]], 'red'),
       ];
     },
     (t) => {                                                             // after Banksy, Girl with Balloon: the red heart drifts away, the girl reaches after it
@@ -57,114 +80,73 @@
         S([[7.6, 80], [7.2, 86], [5.6, 86]]), S([[10.6, 80], [11, 86], [12.6, 86]]),
       ];
     },
-    (t) => {                                                             // after Picasso, Dove of Peace: one line, the wings beating, a red olive branch
-      const f = Math.sin(t * 1.7) * 2.6;
-      const big = st => ({ ...st, pts: st.pts.map(([x, y]) => [16 + (x - 16) * 1.14, 42 + (y - 42) * 1.14]) });
+    (t) => {                                                             // a mixtape: the reels turn and the tape runs out into a red tangle
+      const spool = (cx, k) => [S(arc(cx, 17.6, 2.6, 2.9, 0, TAU, 14)), ...[0, 1, 2].map(i => { const a = t * 1.8 * k + i * TAU / 3; return S([[cx, 17.6], [cx + Math.cos(a) * 2.2, 17.6 + Math.sin(a) * 2.4]]); })];
+      const tape = Array.from({ length: 90 }, (_, i) => { const q = i / 89, r = Math.min(1, q * 5) * (10.6 - q * 2); return [16 + Math.sin(q * 25 + t * .5) * r * (.8 + .2 * Math.sin(q * 9)), 29 + q * 56 + Math.sin(q * 50 + t * .9) * 3.6 * Math.min(1, q * 6)]; });
       return [
-        S([[5, 54], [9, 50.5], [13, 47], [11, 37], [14, 30 - f * .3], [17, 26 - f * .6], [22.5, 21.5 - f], [19.5, 31], [18.4, 39], [21, 39.5], [24, 39], [27, 40.6], [24.2, 42.6], [19.5, 47], [13, 51.5], [5, 57], [8.4, 53.2]]),
-        S([[15.4, 44], [15.8, 35], [18.6, 28.5 - f * .6], [20.2, 26 - f * .8]]),
-        S(arc(24.3, 40.1, .45, .45, 0, TAU, 6)),
-        S([[26.6, 41.2], [28, 45], [28.6, 49]], 'red'),
-        S(arc(26.2, 44.2, 1.3, .7, 0, TAU, 8), 'red', { fill: RED }), S(arc(29.2, 46.3, 1.3, .7, 0, TAU, 8), 'red', { fill: RED }), S(arc(27, 48.4, 1.3, .7, 0, TAU, 8), 'red', { fill: RED }),
-        S([[8, 72], [11, 70.5], [14, 72], [17, 70.5]], 'soft'), S([[15, 78], [18, 76.5], [21, 78], [24, 76.5]], 'soft'),
-      ].map(big);
-    },
-    (t, u) => {                                                          // a graffiti piece by 1UP: block letters with a 3D shadow, sprayed red, with drips
-      const ONE = [[9, 11], [16, 7], [19.5, 7], [19.5, 26], [23, 26], [23, 31], [9, 31], [9, 26], [13, 26], [13, 15], [9, 16], [9, 11]];
-      const U = [[6, 35], [12, 35], [12, 50], [20, 50], [20, 35], [26, 35], [26, 52.5], [22, 57], [10, 57], [6, 52.5], [6, 35]];
-      const P = [[7, 61], [21, 61], [26, 65], [26, 72], [21, 76], [13, 76], [13, 84], [7, 84], [7, 61]];
-      const HOLE = [[13, 66], [19, 66], [20, 68], [20, 69.5], [19, 71], [13, 71], [13, 66]];
-      const sh = pts => pts.map(([x, y]) => [x + 1.6, y + 1.6]), drip = clamp((u - 3) / 4);
-      return [
-        S(sh(ONE), 'soft'), S(sh(U), 'soft'), S(sh(P), 'soft'),
-        S(ONE, 'ink', { fill: RED }), S(U, 'ink', { fill: RED }), S(P, 'ink', { fill: RED, holes: [HOLE] }), S(HOLE),
-        S([[15, 31], [15, 31.5 + 3 * drip]], 'red'), S([[11, 57], [11, 57.5 + 2.4 * drip]], 'red'), S([[21, 56], [21, 56.5 + 3.4 * drip]], 'red'), S([[9, 84], [9, 84.5 + 2.6 * drip]], 'red'),
+        S([[2.4, 6], [29.6, 6], [29.6, 28.6], [2.4, 28.6], [2.4, 6]]), S([[5, 8.6], [27, 8.6], [27, 12], [5, 12], [5, 8.6]], 'red', { fill: RED }),
+        S([[6.4, 14], [25.6, 14], [25.6, 21.4], [6.4, 21.4], [6.4, 14]], 'soft'), ...spool(10.4, 1), ...spool(21.6, 1),
+        S([[7.6, 28.6], [9.4, 24.4], [22.6, 24.4], [24.4, 28.6]]), S(tape, 'red'),
       ];
     },
-    // ---- added 21 December 2026: six more, all after works in the public domain
-    (t) => {                                                             // after Munch, The Scream: the red sky rolls, the figure sways, the mouth opens
-      const wv = (y, a, k) => Array.from({ length: 14 }, (_, i) => [3 + i * 2, y + Math.sin(i * .62 + k + t * .9) * a]);
-      const sw = Math.sin(t * 1.1) * .8, m = .5 + .5 * Math.sin(t * 1.6), x = 17 + sw * .5;
+    (t) => {                                                             // pixacao, the tall letters of Sao Paulo's facades: RUA, "street", with the writer still on the rope
+      const s = Math.sin(t * 1.1) * 1.6, b = p => [S(p), S(p.map(([x, y]) => [x + 1, y]))], ry = 74 + Math.sin(t * .7) * 1.2;
       return [
-        S([...wv(7, 1.6, 0), ...wv(11, 1.8, .7).reverse()], 'red', { fill: RED }), S([...wv(16, 1.9, 1.5), ...wv(19, 1.7, 2.1).reverse()], 'red', { fill: RED }), S(wv(24.5, 1.5, 2.9), 'red'),
-        S([[29, 31], [24, 30.6], [18, 32.4], [12, 31], [3, 33]], 'soft'),
-        S([[4, 38], [4, 45]]), S([[4, 38], [5, 38], [5, 45]]), S([[8, 40], [8, 47]]),
-        S([[2.6, 50], [7.4, 56]]), S([[2.6, 58], [6.4, 63]]), S([[2.6, 68], [6, 72.4]]),
-        S(arc(x, 48, 6.2, 10, -Math.PI / 2, TAU - Math.PI / 2, 36, a => 1 - .3 * Math.max(0, Math.sin(a)) * Math.abs(Math.cos(a)))),
-        S(arc(x - 2.6, 45, 1, 1.5, 0, TAU, 8)), S(arc(x + 2.6, 45, 1, 1.5, 0, TAU, 8)), S(arc(x, 53.2, 1.1, 1.4 + m * 1.2, 0, TAU, 10), 'ink', { fill: INK }),
-        S([[x - 5, 60], [x - 6.6, 55], [x - 7.4, 49.6], [x - 9, 56], [x - 10 + sw, 66], [x - 7, 74]]),
-        S([[x + 5, 60], [x + 6.6, 55], [x + 7.4, 49.6], [x + 9, 56], [x + 10 + sw, 66], [x + 7, 74]]),
-        S([[x - 5, 60], [x - 6 + sw, 67], [x - 7, 74], [x - 5.4 - sw, 80], [x - 8, 88]]), S([[x + 5, 60], [x + 6 + sw, 67], [x + 7, 74], [x + 5.4 - sw, 80], [x + 8, 88]]),
+        S([[2, 91], [2, 4], [30, 4], [30, 91]], 'soft'), ...[27, 47, 68].map(y => S([[4, y], [28, y]], 'soft')),
+        ...b([[6, 25], [6, 7], [19, 7], [24, 11], [19, 16], [7, 16], [24, 25]]),
+        ...b([[6, 29], [6, 41], [10, 45], [20, 45], [24, 41], [24, 29]]),
+        ...b([[5, 66], [14, 49], [17, 49], [25, 66]]), ...b([[9, 59.4], [20, 59.4]]),
+        S([[22, 60], [22 + s * .4, 66], [21 + s, ry]]), S(arc(21 + s, ry + 1, 1.5, 1.6, 0, TAU, 8), 'red', { fill: RED }), S([[20 + s, ry + 3], [22 + s, ry + 3], [22 + s, ry + 8], [20 + s, ry + 8], [20 + s, ry + 3]], 'red', { fill: RED }),
+        S([[20 + s, ry + 4], [15 + s, ry + 1], [12 + s, ry - 1]]), S([[10.4 + s, ry - 2], [13 + s, ry - 2]], 'red'), S([[18.4 + s, ry + 13], [20 + s, ry + 8]]), S([[22 + s, ry + 8], [24 + s, ry + 12]]),
+        S([[5, 73], [9 + s, 73]], 'red'), S([[5, 74], [9 + s, 74]], 'red'),
       ];
     },
-    (t) => {                                                             // after the bust of Nefertiti (Thutmose, Neues Museum, Berlin): the tall crown, a red ribbon, a slow blink
-      const shut = Math.max(0, 1 - Math.abs((t % 3.4) - 2.6) * 7), g = Math.sin(t * 1.3) * .3;
+    (t) => {                                                             // a street sound system: stacked speakers whose cones jump on the beat
+      const b = Math.pow(Math.max(0, Math.sin(t * TAU * .9)), 6), c = Math.pow(Math.max(0, Math.sin(t * TAU * 1.8 + 1)), 6);
+      const box = (y0, y1) => S([[4, y0], [28, y0], [28, y1], [4, y1], [4, y0]]), h = b * .8;
       return [
-        S([[22.4, 35], [21.4, 7.4], [12, 6.4], [3, 9.4], [9.4, 40]]),
-        S([[22.2, 24.4], [22.4, 28.6], [7.4, 31.6], [6.4, 27], [22.2, 24.4]], 'red', { fill: RED }),
-        S([[9.4, 40], [15, 36.6], [22.4, 35]]),
-        S([[22.4, 35], [23.2, 40], [23, 42], [25.4, 46], [26.4, 48.4], [24.2, 49.6], [25.6, 51.6], [24.2, 52.8], [25.2, 54.6], [23.8, 56], [24.2, 59], [21.6, 61], [16.6, 58.4], [13, 53.4], [12, 49]]),
-        S([[17.6, 41.4], [20, 40.2], [22, 41]]), S([[17.4, 44.6], [19.6, 43.8], [22, 44.8]]), ...(shut < .5 ? [S([[20, 45], [20.6, 45]])] : []),
-        S([[22.8, 52.6], [24.6, 52.8]], 'red'),
-        S(arc(11.6, 46, 1.4, 2.6, 0, TAU, 10)),
-        S([[9.4, 40], [9.6, 52], [8.8, 62], [6.6, 69], [3.6, 77], [3.4, 88], [28, 88], [27.4, 81], [22, 74.6], [18.6, 68], [18.6, 60]]),
-        S([[7, 68.6], [12.6, 72.4], [19.2, 70]], 'soft'), S([[5, 73.4], [12.6, 77.4], [22.6, 75.4]], 'red'), S([[3.8, 80], [13, 84.6], [27.4, 82]], 'soft'),
-        ...[[7.6, 77.6], [11.4, 80], [15.4, 80.6], [19.4, 79.8], [23.2, 78.6]].map(([x, y], i) => S(arc(x, y + (i % 2 ? g : -g), .7, .9, 0, TAU, 6), 'red', { fill: RED })),
+        S([[9, 15], [9, 7], [23, 7], [23, 15]]), S([[4, 15], [28, 15], [28, 27], [4, 27], [4, 15]]), S([[7, 18], [15, 18], [15, 24], [7, 24], [7, 18]], 'red', { fill: RED }),
+        S(arc(20, 21, 1.4, 1.5, 0, TAU, 8)), S(arc(24.6, 21, 1.4, 1.5, 0, TAU, 8)),
+        box(29, 49), S(arc(10.6, 39, 4.6, 6, 0, TAU, 20)), S(arc(21.4, 39, 4.6, 6, 0, TAU, 20)), S(arc(10.6, 39, 1.4 + c * 1.6, 1.8 + c * 2, 0, TAU, 12), 'red', { fill: RED }), S(arc(21.4, 39, 1.4 + c * 1.6, 1.8 + c * 2, 0, TAU, 12), 'red', { fill: RED }),
+        box(51, 86), S(arc(16, 68.4, 10 + h, 14 + h, 0, TAU, 36)), S(arc(16, 68.4, 8 + h, 11.4 + h, 0, TAU, 32), 'soft'), S(arc(16, 68.4, 3.4 + b * 2.4, 4.6 + b * 3, 0, TAU, 20), 'red', { fill: RED }),
+        S([[6, 86], [6, 88]]), S([[26, 86], [26, 88]]),
       ];
     },
-    (t) => {                                                             // after Leonardo, Vitruvian Man: arms and legs move between his two poses, inside the circle and the square
-      const q = .5 - .5 * Math.cos(t * 1.5), cx = 16;
-      const arm = (s, a) => S([[cx + s * 2, 38], [cx + s * (2 + 10 * Math.cos(a)), 38 - 10 * Math.sin(a)]]);
-      const leg = (s, a) => S([[cx, 48.6], [cx + s * 13 * Math.sin(a), 47 + 14 * Math.cos(a)], [cx + s * (13 * Math.sin(a) + 1.6), 47 + 14 * Math.cos(a)]]);
-      const words = (y, k) => S(Array.from({ length: 25 }, (_, i) => [4 + i, y + Math.sin(i * 2.3 + k * 1.9) * .9 * (rnd(i, k) < .22 ? 0 : 1)]), 'soft');
+    (t) => {                                                             // a skate deck: a red snake winds down the board between the wheels
+      const mid = q => 16 + Math.sin(q * 10.4 - t * 1.6) * 5.2 * (1 - q * .12), n = 34, side = k => Array.from({ length: n + 1 }, (_, i) => { const q = i / n; return [mid(q) + k * 2.1 * Math.min(1, (1 - q) * 5), 27 + q * 43]; });
+      const hx0 = mid(0), tg = Math.sin(t * 7) > .2 ? 3 : 1.4;
       return [
-        ...[8, 13, 18].map(words),
-        S(arc(cx, 47, 13.6, 14.6, -Math.PI / 2, TAU - Math.PI / 2, 48), 'red'),
-        S([[4, 31.4], [28, 31.4], [28, 61.6], [4, 61.6], [4, 31.4]], 'soft'),
-        S(arc(cx, 34.4, 1.4, 1.9, 0, TAU, 10), 'ink', { fill: INK }), S([[cx, 36.6], [cx - 2, 38], [cx - 1.4, 47.6], [cx + 1.4, 47.6], [cx + 2, 38], [cx, 36.6]]),
-        arm(-1, q * .56), arm(1, q * .56), leg(-1, .1 + q * .5), leg(1, .1 + q * .5),
-        ...[69, 74, 79, 84].map((y, k) => words(y, k + 6)),
+        S([[6, 15], [7.4, 9], [11, 5.4], [16, 4.4], [21, 5.4], [24.6, 9], [26, 15], [26, 77], [24.6, 83], [21, 86.6], [16, 87.6], [11, 86.6], [7.4, 83], [6, 77], [6, 15]]),
+        ...[[2.6, 14], [26, 14], [2.6, 72], [26, 72]].map(([x, y]) => S([[x, y], [x + 3.4, y], [x + 3.4, y + 6], [x, y + 6], [x, y]], 'ink', { fill: INK })),
+        ...[[14, 9], [18, 9], [14, 12], [18, 12], [14, 74], [18, 74], [14, 78], [18, 78]].map(([x, y]) => S([[x, y], [x, y + .4]])),
+        S([...side(-1), ...side(1).reverse()], 'red', { fill: RED }), S([[hx0 - 2, 30], [hx0 - 4, 26], [hx0 - 3, 21], [hx0, 19], [hx0 + 3, 21], [hx0 + 4, 26], [hx0 + 2, 30], [hx0 - 2, 30]], 'red', { fill: RED }),
+        S([[hx0 - 2, 23], [hx0 - 2, 24]]), S([[hx0 + 2, 23], [hx0 + 2, 24]]), S([[hx0, 19], [hx0, 18.4 - tg], [hx0 - 1.4, 17 - tg]], 'red'), S([[hx0, 18.4 - tg], [hx0 + 1.4, 17 - tg]], 'red'),
+        ...[.16, .32, .48, .64, .8].map(q => S([[mid(q) - .8, 27 + q * 43], [mid(q) + .8, 27 + q * 43]])),
       ];
     },
-    (t) => {                                                             // after Klimt, The Tree of Life: spirals that wind and unwind, red leaves, a dark bird
-      const curl = (x0, y0, cx, cy, r, dir, a0, k) => { const w = Math.sin(t * .8 + k) * .5, n = 30; return S([[x0, y0], ...Array.from({ length: n + 1 }, (_, i) => { const p = i / n, a = a0 + dir * p * (TAU * 1.55 + w), rr = r * (1 - p * .86); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; })]); };
-      const leaf = (x, y, k) => { const d = Math.sin(t * 1.2 + k) * .4; return S([[x, y - 1.8 + d], [x + 1.5, y + 1 + d], [x - 1.5, y + 1 + d], [x, y - 1.8 + d]], 'red', { fill: RED }); };
+    (t) => {                                                             // the last underground train, painted end to end, rattling out of the tunnel
+      const r = Math.sin(t * 9) * .3, on = Math.sin(t * 2.2) > -.8, m = p => p.map(([x, y]) => [x + r, y]), blink = Math.sin(t * .9) > 0;
       return [
-        S([[8, 87], [12, 83], [13.4, 74], [13, 64], [13.6, 54], [14.6, 44]]), S([[25, 87], [20.4, 83], [19, 74], [19.4, 64], [18.4, 54], [17.4, 44]]),
-        S([[15.4, 82], [16.4, 72], [15.6, 62], [16.4, 50]], 'soft'),
-        curl(14.6, 44, 9, 36, 5.6, -1, Math.PI * .4, 0), curl(17.4, 44, 23.4, 34, 5.6, 1, Math.PI * .6, 1),
-        curl(15.4, 38, 10.4, 20, 6.6, 1, Math.PI * .75, 2), curl(16.6, 38, 23, 17, 5.8, -1, Math.PI * .3, 3),
-        curl(18.6, 58, 25, 51, 3.8, 1, Math.PI * .7, 4), curl(13.4, 58, 7, 54, 3.8, -1, Math.PI * .3, 5),
-        S([[16, 44], [16, 26], [16.6, 9]]),
-        leaf(5, 45, 0), leaf(28, 43, 1), leaf(16, 7, 2), leaf(4.6, 29, 3), leaf(28, 25.6, 4), leaf(27, 60, 5), leaf(5, 63, 6),
-        S([[24, 78], [28.4, 76.4], [27, 80], [23, 81.4], [22, 85], [24, 78]], 'ink', { fill: INK }),
-        S([[3, 87], [29, 87]]),
+        S([[1.6, 90], [1.6, 30], [4, 16], [10, 7], [16, 5], [22, 7], [28, 16], [30.4, 30], [30.4, 90]], 'soft'),
+        S(m([[6, 74], [6, 27], [8, 21], [12, 18.6], [20, 18.6], [24, 21], [26, 27], [26, 74], [6, 74]])),
+        S(m([[11, 21.4], [21, 21.4], [21, 25.4], [11, 25.4], [11, 21.4]]), 'ink', { fill: INK }), S(m(blink ? [[13, 23.4], [15, 23.4]] : [[17, 23.4], [19, 23.4]]), 'red'),
+        S(m([[8, 29], [14.6, 29], [14.6, 45], [8, 45], [8, 29]]), 'ink', { fill: INK }), S(m([[17.4, 29], [24, 29], [24, 45], [17.4, 45], [17.4, 29]]), 'ink', { fill: INK }), S(m([[16, 27], [16, 47]])),
+        S(m([[6.6, 51], [10, 48], [14, 51.4], [18, 47.6], [21, 51], [25.6, 48.6], [25.6, 62], [21, 65], [17.6, 61.6], [13, 65.4], [9.4, 62], [6.6, 64], [6.6, 51]]), 'red', { fill: RED }), S(m([[9, 59], [11, 52], [13, 59], [15, 52], [17, 59], [20, 52.4], [23, 59]])),
+        S(m(arc(9.6, 69.4, 1.6, 1.8, 0, TAU, 10)), 'ink', on ? { fill: '#ffffff' } : {}), S(m(arc(22.4, 69.4, 1.6, 1.8, 0, TAU, 10)), 'ink', on ? { fill: '#ffffff' } : {}),
+        S([[9, 76], [5, 90]]), S([[23, 76], [27, 90]]), S([[7, 80], [25, 80]], 'soft'), S([[5.6, 85], [26.4, 85]], 'soft'),
       ];
     },
-    (t) => {                                                             // after the Cueva de las Manos, Patagonia: hands blown and printed in red, guanacos running by
-      const hand = (x, y, m, d = 0) => [[-5, 20], [-6, 14], [-10, 10 - d], [-9, 8 - d], [-5, 10.4], [-6, 3 + d], [-4, 3 + d], [-3, 9], [-2, 0 - d], [0, 0 - d], [1, 9], [2, 1 + d], [4, 1 + d], [4.6, 10], [6, 4 - d], [8, 4 - d], [7, 14], [5, 20], [-5, 20]].map(([a, b]) => [x + a * m, y + b]);
-      const print = (x, y, m, d = 0) => [[-5, 20], [-6, 13], [-11, 10 - d], [-11, 9 - d], [-7, 10], [-7, 2 + d], [-6, 2 + d], [-5, 9], [-3, 9], [-3, -1 - d], [-2, -1 - d], [-1, 9], [1, 9], [1, d], [2, d], [3, 9.4], [5, 9.8], [6, 4 - d], [7, 4 - d], [7, 14], [5, 20], [-5, 20]].map(([a, b]) => [x + a * m, y + b]);
-      const run = (x, y, k) => { const p = Math.sin(t * 5 + k) * 1.8; return [S([[x + 11.4, y - 6], [x + 11.4, y - 7], [x + 9.4, y - 7], [x + 9.4, y - 6], [x + 11.4, y - 6], [x + 9.4, y - 7], [x + 8, y - 1.6], [x + 1, y - 1.6], [x - .6, y]]), S([[x + 8, y - 1.6], [x + 7.4, y + 1], [x + 1, y + .8], [x + 1, y - 1.6]], 'ink', { fill: INK }), S([[x + 7.4, y], [x + 7.6 + p, y + 5]]), S([[x + 6.4, y], [x + 6 - p, y + 5]]), S([[x + 2, y], [x + 2 + p, y + 5]]), S([[x + 1, y], [x + .6 - p, y + 5]])]; };
-      const d = Math.sin(t * 1.1) * .6;
+    (t) => {                                                             // yarn bombing: somebody knitted a striped sleeve for the street sign, and the sign looks pleased
+      const bl = Math.abs((t % 3.6) - 2.8) < .13, sw = Math.sin(t * 1.3) * 2, k = Math.sin(t * 1.1) * .8;
+      const band = (y, h) => S([[13, y], [19, y], [19, y + h], [13, y + h], [13, y]], 'red', { fill: RED });
       return [
-        S(arc(16, 17, 12.4, 13.4, 0, TAU, 44, q => 1 + .06 * Math.sin(q * 7) + .04 * Math.sin(q * 12 + 1)), 'red', { fill: RED, holes: [hand(16.6, 6.4, 1, d)] }),
-        ...run(5 + Math.sin(t * .6) * 1.6, 44, 0), ...run(14.6 + Math.sin(t * .6 + .5) * 1.6, 56, 1.6),
-        S(print(14.6, 67, -1, d), 'red', { fill: RED }),
-      ];
-    },
-    (t) => {                                                             // after Vermeer, Girl with a Pearl Earring: the turban and its long tail, red lips, the pearl that catches the light
-      const d = Math.sin(t * .9) * .8, gl = Math.sin(t * 2) > .2, open = Math.abs((t % 4.1) - 3) > .12;
-      const eye = x => [S([[x - 1.6, 41], [x, 40], [x + 1.6, 41]]), ...(open ? [S([[x - .4, 42], [x + .4, 42]])] : [])];
-      return [
-        S([[7.4, 34], [6.4, 40], [6.6, 47], [8, 52], [10.6, 56.4], [13.8, 58.6], [17.6, 56.6], [21, 51], [22, 44]]),
-        S([[7.4, 34], [8, 25], [12, 18.6], [18.6, 16.4], [23.8, 19.6], [26, 27], [25, 35], [22, 44], [19, 34], [13, 31.4], [7.4, 34]], 'ink', { fill: '#d9cdb8' }),
-        S([[8.4, 28], [14.6, 25.6], [21, 29], [24, 36.4]]), S([[11.4, 20.4], [17.6, 20.4], [24.6, 27]], 'soft'),
-        S([[21, 17.4], [22.4, 11.6], [26.4, 11.4], [28.6, 17], [29 + d * .3, 32], [28.4 + d * .7, 46], [29 + d, 59], [24.6 + d, 57], [25.4 + d * .6, 44], [25, 35]], 'ink'),
-        ...eye(10), ...eye(16.6), S([[13, 42.6], [11.4, 47.4], [13.4, 48.2]]),
-        S([[10, 52], [11.8, 51], [12.8, 51.5], [14, 51], [16, 52], [13, 54], [10, 52]], 'red', { fill: RED }),
-        S([[22, 46], [22, 50]]), S(arc(22, 53, 1.9, 2.5, -Math.PI / 2, TAU - Math.PI / 2, 14), 'ink', { fill: '#ffffff' }), ...(gl ? [S([[21.2, 52], [21.2, 53]], 'red')] : []),
-        S([[14, 58.8], [13.6, 64], [6, 70], [3.4, 79], [3, 88]]), S([[20.4, 55.4], [21.6, 64], [26.4, 70], [28.6, 79], [29, 88]]),
-        S([[13.6, 64], [17.4, 68], [21.6, 64]]), S([[11, 66], [17, 72], [24, 67]]), S([[10, 77], [11.4, 87]], 'soft'), S([[23, 77], [22, 87]], 'soft'),
+        S(arc(16, 20, 12.4, 14, 0, TAU, 40)), S(arc(16, 20, 10.4, 11.8, 0, TAU, 40), 'red'),
+        ...(bl ? [S([[10.4, 17], [13, 17]]), S([[19, 17], [21.6, 17]])] : [S(arc(11.8, 16.6, 1.1, 1.8, 0, TAU, 8), 'ink', { fill: INK }), S(arc(20.2, 16.6, 1.1, 1.8, 0, TAU, 8), 'ink', { fill: INK })]),
+        S([[9.6, 23], [12, 26 + k], [16, 27.4 + k], [20, 26 + k], [22.4, 23]]),
+        S([[13, 34], [13, 86]]), S([[19, 34], [19, 86]]), ...[38, 47, 56, 65, 74].map(y => band(y, 4.6)),
+        ...[44.6, 53.6, 62.6, 71.6, 80.6].map(y => S([[13, y], [14, y + 1], [15, y], [16, y + 1], [17, y], [18, y + 1], [19, y]], 'soft')),
+        S([[19, 80], [22 + sw * .3, 82], [24 + sw, 78], [26 + sw * .6, 82], [24, 87], [27.6, 87.4]], 'red'), S(arc(27, 84.6, 2.6, 2.8, 0, TAU, 14), 'red', { fill: RED }),
+        S([[3, 88], [29, 88]]), S([[6, 88], [5, 84]], 'soft'), S([[7, 88], [8.4, 83]], 'soft'),
       ];
     },
   ];
