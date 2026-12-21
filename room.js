@@ -1058,6 +1058,8 @@ const ART_Q = QS.get('art');
 const ART_KIND = ['bulb', 'hiroshige'].includes(ART_Q) ? ART_Q : ART_Q === 'topo' && window.TOPO ? 'topo' : ART_Q === 'dots' && window.DOTS ? 'dots'
   : window.LINEART ? 'line' : window.DOTS ? 'dots' : window.TOPO ? 'topo' : 'hiroshige';   // default: the one-line print (lineart.js)
 const LIVE = { line: window.LINEART, dots: window.DOTS, topo: window.TOPO }[ART_KIND], LIVE_FPS = ART_KIND === 'topo' ? 8 : 20;   // the live print and its steps per second
+// each visit starts at a random work, so the later ones are seen too; ?work=1 to ?work=11 picks one, and a fixed hour or start second keeps the first
+const ART_FROM = ART_KIND !== 'line' ? 0 : QS.get('work') ? ((+QS.get('work') || 1) - 1) * LIVE.SEG : QS.get('hour') || QS.get('at') ? 0 : Math.floor(Math.random() * LIVE.n) * LIVE.SEG;
 let ARTGEO = null;                                 // the print's wall mapping, set when the shell is drawn
 // the live print (dots.js by default, topo.js with ?art=topo): drawn into its own small canvas, stretched column by column onto the wall in perspective,
 // lit like the shell and cached until its next step
@@ -1070,7 +1072,7 @@ function drawArtLive(c, t) {
     topoStep = step;
     const { W: TW, H: TH } = LIVE; TOPO_C.width = TW; TOPO_C.height = TH; ARTW.width = VW; ARTW.height = VH;
     const tg = TOPO_C.getContext('2d'), img = tg.createImageData(TW, TH);
-    LIVE.draw(step / LIVE_FPS, (x, y, col) => { const i = (y * TW + x) * 4, n = parseInt(col.slice(1), 16); img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 255; });
+    LIVE.draw(step / LIVE_FPS + ART_FROM, (x, y, col) => { const i = (y * TW + x) * 4, n = parseInt(col.slice(1), 16); img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 255; });
     tg.putImageData(img, 0, 0);
     const w = ARTW.getContext('2d');
     w.imageSmoothingEnabled = false;
@@ -1115,7 +1117,7 @@ function drawShellBack(c) {
   poly(c, [[OX + 88, ry], [OX + 296, ry], [toY(OX + 296, ry, rb), rb], [toY(OX + 88, ry, rb), rb]], '#45413e');
   r(c, toY(OX + 88, ry, rb), rb, toY(OX + 296, ry, rb) - toY(OX + 88, ry, rb), 1, '#33302e');
   // left wall: a framed print, drawn live over the paper by drawArtLive(): by default a single ink line that draws and redraws
-  // five subjects (lineart.js); ?art=dots shows dots moving between data shapes (dots.js), ?art=topo an animated topographic
+  // eleven subjects (lineart.js); ?art=dots shows dots moving between data shapes (dots.js), ?art=topo an animated topographic
   // map (topo.js), and ?art=hiroshige and ?art=bulb the earlier static prints.
   const yL = (x, f) => { const t = toX(OX, OY, x), b = toX(OX, OY + 194, x); return t + (b - t) * f; };
   const AX0 = 7, AX1 = 43, F0 = .14, F1 = .66, AH = 100;                      // the art's frame on the wall, local height in pixels
